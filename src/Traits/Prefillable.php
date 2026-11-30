@@ -2,15 +2,22 @@
 
 namespace Marshmallow\PrefillerField\Traits;
 
+use Marshmallow\PrefillerField\PrefillSource;
+
 trait Prefillable
 {
+    protected $prefill_source_model;
+
+    protected $prefill_with;
+
+    protected $prefill_source_column = 'id';
+
     public function __construct($name, $attribute = null, $resolveCallback = null)
     {
         parent::__construct($name, $attribute, $resolveCallback);
         $this->withMeta([
             'nova_vue_component' => $this->nova_vue_component,
             'update_filled_allowed' => false,
-            'source_column' => 'id',
         ]);
     }
 
@@ -40,30 +47,48 @@ trait Prefillable
 
     public function sourceModel($source_model)
     {
-        return $this->withMeta([
-            'source_model' => $source_model,
-        ]);
-        return $this;
+        $this->prefill_source_model = $source_model;
+
+        return $this->withPrefillSource();
     }
 
     public function sourceColumn($source_column)
     {
-        return $this->withMeta([
-            'source_column' => $source_column,
-        ]);
-        return $this;
+        $this->prefill_source_column = $source_column;
+
+        return $this->withPrefillSource();
     }
 
     public function prefillWith($prefill_with)
     {
-        return $this->withMeta([
-            'prefill_with' => $prefill_with,
-        ]);
-        return $this;
+        $this->prefill_with = $prefill_with;
+
+        return $this->withPrefillSource();
     }
 
     public function build()
     {
         return $this;
+    }
+
+    /**
+     * The browser sends `source_model` back to the server when the source
+     * field changes. It is sent as an encrypted token that holds the model,
+     * the column and the attribute or method. This way a request can only
+     * use the combination that is defined on this field.
+     */
+    protected function withPrefillSource()
+    {
+        if (!$this->prefill_source_model || !$this->prefill_with) {
+            return $this;
+        }
+
+        return $this->withMeta([
+            'source_model' => PrefillSource::encrypt(
+                $this->prefill_source_model,
+                $this->prefill_with,
+                $this->prefill_source_column
+            ),
+        ]);
     }
 }

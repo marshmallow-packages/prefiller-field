@@ -3,15 +3,22 @@
 namespace Marshmallow\PrefillerField\Http\Controllers;
 
 use Illuminate\Http\Request;
-use App\Http\Controllers\Controller;
+use Illuminate\Routing\Controller;
+use Marshmallow\PrefillerField\PrefillSource;
 
 class PrefillController extends Controller
 {
     public function filler(Request $request)
     {
-        $model_class = '\\' . $request->source_model;
-        $resource = $model_class::find($request->source_value);
-        $prefill_with = $request->prefill_with;
+        // The model and the attribute or method are never taken from the
+        // request as plain text. They come from the encrypted token that the
+        // field definition created.
+        $source = PrefillSource::decrypt($request->input('source_model'));
+
+        abort_if(is_null($source), 403);
+
+        $resource = $source->model::find($request->input('source_value'));
+        $prefill_with = $source->prefill_with;
 
         $value = null;
         if ($resource) {
